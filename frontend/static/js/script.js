@@ -304,6 +304,7 @@ async function initDashboard() {
     const savedPubKey   = localStorage.getItem(`secure_msg_pub_key_${username}`);
     const savedSignPriv = localStorage.getItem(`secure_msg_sign_priv_${username}`);
 
+    let vaultPromise = Promise.resolve();
     if (savedPrivKey && savedPubKey) {
         try {
             myPrivateKey   = await importPrivateKeyJWK(savedPrivKey);
@@ -316,24 +317,26 @@ async function initDashboard() {
             updateKeyUIStatus(false);
         }
     } else {
-        // ── Step 2: localStorage empty — check server for encrypted vault backup ──
+        // ── Step 2: localStorage empty — check server vault in background while loading UI ──
         updateKeyUIStatus(false);
-        try {
-            const resp = await fetch("/api/keys/download");
-            if (resp.ok) {
-                const vaultData = await resp.json();
-                if (vaultData.encrypted_private_key) {
-                    // Encrypted backup exists — ask user for PIN to unlock
-                    await unlockVaultFromServer(username, vaultData);
+        vaultPromise = (async () => {
+            try {
+                const resp = await fetch("/api/keys/download");
+                if (resp.ok) {
+                    const vaultData = await resp.json();
+                    if (vaultData.encrypted_private_key) {
+                        await unlockVaultFromServer(username, vaultData);
+                    }
                 }
+            } catch (e) {
+                console.warn("Could not check server vault:", e);
             }
-        } catch (e) {
-            console.warn("Could not check server vault:", e);
-        }
+        })();
     }
 
-    // Initial data fetch (in parallel)
+    // Initial data fetch (in parallel, without waiting for Vault PIN modal)
     await Promise.all([fetchContacts(), fetchBlockchainBlocks()]);
+    await vaultPromise;
 
     // Initialize Socket.IO only on pages that use live chat or ledger updates
     const needsSocket = Boolean(
@@ -342,7 +345,8 @@ async function initDashboard() {
         document.getElementById("blockchain-timeline-list")
     );
     if (needsSocket && typeof io !== "undefined") {
-        const socket = io();
+        const socket = io({ transports: ["websocket", "polling"], upgrade: true });
+        window.addEventListener("pagehide", () => socket.disconnect(), { once: true });
         socket.on("connected", (data) => console.log("Socket connected:", data));
         socket.on("new_message", (block) => {
             fetchBlockchainBlocks();

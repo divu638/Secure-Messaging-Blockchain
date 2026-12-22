@@ -3,7 +3,7 @@
    Navy #0B1220 | Cyan #00C2FF | Emerald #22C55E | Inter Font
    ================================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+/* Google Fonts are loaded asynchronously via base.html */
 
 /* ----------------------------------------------------------------
    DESIGN TOKENS
@@ -170,8 +170,8 @@ body {
   top: 0;
   z-index: var(--z-sticky);
   background: rgba(11, 18, 32, 0.92);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-bottom: 1px solid rgba(255,255,255,0.07);
   padding: 0;
   transition: background var(--transition);
@@ -1977,7 +1977,7 @@ body {
   width: 100%;
   max-width: 460px;
   background: rgba(17, 24, 39, 0.7);
-  backdrop-filter: blur(20px);
+  backdrop-filter: blur(8px);
   border: 1px solid rgba(255,255,255,0.09);
   border-radius: var(--radius-xl);
   padding: 2.5rem;
@@ -2585,8 +2585,8 @@ hr.divider {
 /* ── Glass Panel ── */
 .glass-panel {
   background: rgba(11, 18, 32, 0.65);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 16px;
   box-shadow:
@@ -3221,8 +3221,8 @@ hr.divider {
   width: 100%;
   max-width: 440px;
   background: rgba(17, 24, 39, 0.6);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255,255,255,0.15);
   border-radius: var(--radius-xl);
   padding: 3rem 2.5rem;
@@ -3372,8 +3372,8 @@ hr.divider {
 /* Advanced Glassmorphism with Neon Glows */
 .glass-panel {
   background: rgba(17, 24, 39, 0.65);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255,255,255,0.1);
   border-radius: var(--radius-lg);
   box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), 0 10px 30px rgba(0, 0, 0, 0.4);

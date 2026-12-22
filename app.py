@@ -23,13 +23,10 @@ _backend_module = importlib.util.module_from_spec(_spec)
 sys.modules["backend_main_app"] = _backend_module
 _spec.loader.exec_module(_backend_module)
 
-# Expose WSGI targets
+# Expose WSGI targets (ProxyFix is already applied inside backend/app.py)
 app = _backend_module.app
 socketio = _backend_module.socketio
 init_db = _backend_module.init_db
-
-from werkzeug.middleware.proxy_fix import ProxyFix
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 # Auto-initialize database on startup
 with app.app_context():

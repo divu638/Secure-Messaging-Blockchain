@@ -4,7 +4,7 @@
    Fonts: Orbitron (headings) | Share Tech Mono (terminal)
    ================================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&family=JetBrains+Mono:wght@400;500;600&display=swap');
+/* Google Fonts are loaded asynchronously via base.html */
 
 /* ----------------------------------------------------------------
    HACKER COLOR TOKENS

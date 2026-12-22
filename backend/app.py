@@ -76,6 +76,7 @@ try:
     import psycopg2
     import psycopg2.extras
     import psycopg2.errors
+    import psycopg2.pool
 except ImportError:
     psycopg2 = None
 
@@ -131,24 +132,43 @@ google = oauth.register(
 #  DATABASE HELPERS  (unified SQLite + PostgreSQL)
 # ═══════════════════════════════════════════════════════════════════════════════
 
+_pg_pool = None
+
+
+def _get_pg_pool():
+    global _pg_pool
+    if _pg_pool is None and USE_POSTGRES and psycopg2:
+        _pg_pool = psycopg2.pool.ThreadedConnectionPool(
+            1, 16,
+            dsn=Config.DATABASE_URL,
+            cursor_factory=psycopg2.extras.RealDictCursor,
+            connect_timeout=5,
+        )
+    return _pg_pool
+
+
 def get_db():
     global USE_POSTGRES
     if "db" not in g:
         if USE_POSTGRES and psycopg2:
             try:
-                g.db = psycopg2.connect(
-                    Config.DATABASE_URL,
-                    cursor_factory=psycopg2.extras.RealDictCursor,
-                    connect_timeout=5,
-                )
+                pool = _get_pg_pool()
+                conn = pool.getconn()
+                if conn.closed:
+                    pool.putconn(conn, close=True)
+                    conn = pool.getconn()
+                g.db = conn
+                g._db_is_pg = True
             except Exception as e:
                 app.logger.warning(f"PostgreSQL connection failed ({e}). Falling back to local SQLite.")
                 USE_POSTGRES = False
+                g._db_is_pg = False
                 db_dir = os.path.dirname(Config.SQLITE_PATH)
                 os.makedirs(db_dir, exist_ok=True)
                 g.db = sqlite3.connect(Config.SQLITE_PATH)
                 g.db.row_factory = sqlite3.Row
         else:
+            g._db_is_pg = False
             db_dir = os.path.dirname(Config.SQLITE_PATH)
             os.makedirs(db_dir, exist_ok=True)
             g.db = sqlite3.connect(Config.SQLITE_PATH)
@@ -159,8 +179,17 @@ def get_db():
 @app.teardown_appcontext
 def close_db(exception=None):
     db = g.pop("db", None)
+    is_pg = g.pop("_db_is_pg", False)
     if db is not None:
-        db.close()
+        if is_pg and _pg_pool is not None:
+            try:
+                if exception is not None:
+                    db.rollback()
+            except Exception:
+                pass
+            _pg_pool.putconn(db, close=bool(db.closed))
+        else:
+            db.close()
 
 
 @app.after_request
@@ -194,25 +223,34 @@ def db_execute(query, params=(), fetchone=False, fetchall=False, commit=False):
     db = get_db()
     if USE_POSTGRES:
         pg_query = query.replace("?", "%s")
-        cur = db.cursor()
-        try:
-            cur.execute(pg_query, params)
-            if commit:
-                db.commit()
-            if fetchone:
-                row = cur.fetchone()
-                return dict(row) if row else None
-            if fetchall:
-                rows = cur.fetchall()
-                return [dict(r) for r in rows] if rows else []
-            return cur
-        except Exception:
-            if commit:
-                try:
-                    db.rollback()
-                except Exception:
-                    pass
-            raise
+        for attempt in range(2):
+            cur = db.cursor()
+            try:
+                cur.execute(pg_query, params)
+                if commit:
+                    db.commit()
+                if fetchone:
+                    row = cur.fetchone()
+                    return dict(row) if row else None
+                if fetchall:
+                    rows = cur.fetchall()
+                    return [dict(r) for r in rows] if rows else []
+                return cur
+            except (psycopg2.OperationalError, psycopg2.InterfaceError):
+                if attempt == 0 and _pg_pool is not None:
+                    g.pop("db", None)
+                    g.pop("_db_is_pg", None)
+                    _pg_pool.putconn(db, close=True)
+                    db = get_db()
+                    continue
+                raise
+            except Exception:
+                if commit:
+                    try:
+                        db.rollback()
+                    except Exception:
+                        pass
+                raise
     else:
         cur = db.execute(query, params)
         if commit:
