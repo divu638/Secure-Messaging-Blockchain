@@ -5,9 +5,12 @@
 [![WebSockets](https://img.shields.io/badge/RealTime-Socket.IO-BD00FF?style=for-the-badge&logo=socketdotio&logoColor=white)](https://flask-socketio.readthedocs.io/)
 [![Cryptography](https://img.shields.io/badge/Security-RSA%202048%20%7C%20AES--GCM-FFB300?style=for-the-badge&logo=shield&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API)
 [![Storage](https://img.shields.io/badge/Decentralized-IPFS%20Pinata-00FF41?style=for-the-badge&logo=ipfs&logoColor=black)](https://pinata.cloud/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://secure-messaging-system.onrender.com)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
 A cyber-themed, end-to-end encrypted (E2EE) messaging platform with cryptographic blockchain ledger auditing, Merkle tree integrity verification, IPFS decentralized storage, and Zero-Knowledge client-side key vaults.
+
+**Live App:** [https://secure-messaging-system.onrender.com](https://secure-messaging-system.onrender.com)
 
 ---
 
@@ -167,6 +170,8 @@ Open **[http://127.0.0.1:5000](http://127.0.0.1:5000)** in your browser.
 ## 🌐 Cloud Deployment (Render / Railway / Heroku)
 
 ### Render (Recommended)
+**Live Deployment:** [https://secure-messaging-system.onrender.com](https://secure-messaging-system.onrender.com)
+
 This repository includes a pre-configured `render.yaml` and `Procfile`.
 
 1. Go to your **[Render Dashboard](https://dashboard.render.com)**.
