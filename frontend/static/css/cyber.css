@@ -246,6 +246,7 @@ body::before {
   background: linear-gradient(45deg, transparent, rgba(0,255,65,0.1), transparent);
   transform: rotate(45deg);
   transition: all 0.4s;
+  pointer-events: none;
 }
 
 .btn-primary:hover::before {
@@ -351,6 +352,7 @@ body::before {
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--hack-green), transparent);
   opacity: 0.6;
+  pointer-events: none;
 }
 
 /* ----------------------------------------------------------------
