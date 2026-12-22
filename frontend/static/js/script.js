@@ -332,12 +332,16 @@ async function initDashboard() {
         }
     }
 
-    // Initial data fetch
-    await fetchContacts();
-    await fetchBlockchainBlocks();
+    // Initial data fetch (in parallel)
+    await Promise.all([fetchContacts(), fetchBlockchainBlocks()]);
 
-    // Initialize Socket.IO for real-time messaging
-    if (typeof io !== "undefined") {
+    // Initialize Socket.IO only on pages that use live chat or ledger updates
+    const needsSocket = Boolean(
+        document.getElementById("contacts-list") ||
+        document.getElementById("chat-window") ||
+        document.getElementById("blockchain-timeline-list")
+    );
+    if (needsSocket && typeof io !== "undefined") {
         const socket = io();
         socket.on("connected", (data) => console.log("Socket connected:", data));
         socket.on("new_message", (block) => {
@@ -541,6 +545,7 @@ async function fetchContacts() {
         data.users.forEach(user => {
             const item = document.createElement("div");
             item.className = `chat-user-item ${activeRecipient === user.username ? 'active' : ''}`;
+            item.dataset.username = user.username;
             
             const initials = user.full_name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
             const keyIcon = user.has_key 
@@ -568,12 +573,10 @@ async function fetchContacts() {
 async function selectRecipient(username, hasKey) {
     activeRecipient = username;
     
-    // Highlight active item
-    const items = document.querySelectorAll(".chat-user-item");
-    items.forEach(el => el.classList.remove("active"));
-    
-    // Re-highlight list
-    await fetchContacts();
+    // Highlight active item directly in DOM without re-fetching contacts
+    document.querySelectorAll(".chat-user-item").forEach(el => {
+        el.classList.toggle("active", el.dataset.username === username);
+    });
 
     const windowContainer = document.getElementById("chat-window");
     if (!windowContainer) return;
@@ -676,7 +679,7 @@ async function fetchChatHistory(showSpinner = false) {
             return;
         }
 
-        for (const [msgIndex, msg] of conversation.entries()) {
+        const renderedItems = await Promise.all(conversation.map(async (msg, msgIndex) => {
             const isSentByMe = msg.sender === window.CURRENT_USER;
             const container = document.createElement("div");
             const initials = isSentByMe
@@ -760,8 +763,12 @@ async function fetchChatHistory(showSpinner = false) {
                     </span>
                 </div>
             `;
-            box.appendChild(container);
-        }
+            return container;
+        }));
+
+        const frag = document.createDocumentFragment();
+        renderedItems.forEach(node => frag.appendChild(node));
+        box.appendChild(frag);
 
         // Scroll to bottom
         box.scrollTop = box.scrollHeight;
@@ -784,12 +791,17 @@ async function uploadToIPFS(encrypted_payload) {
     return "ipfs://" + data.ipfs_cid;
 }
 
+const ipfsPayloadCache = new Map();
+
 async function fetchFromIPFS(ipfs_uri) {
     if (!ipfs_uri || !ipfs_uri.startsWith("ipfs://")) return ipfs_uri;
     const cid = ipfs_uri.replace("ipfs://", "");
+    if (ipfsPayloadCache.has(cid)) return ipfsPayloadCache.get(cid);
     const res = await fetch(`/ipfs/${cid}`);
     if (!res.ok) throw new Error("IPFS Fetch Failed");
-    return await res.text();
+    const text = await res.text();
+    ipfsPayloadCache.set(cid, text);
+    return text;
 }
 
 // Encrypt and Send Message (Mines a Block)
@@ -896,6 +908,10 @@ async function fetchBlockchainBlocks() {
         
         blockchainBlocks = data.blocks;
         renderBlockchainTimeline(container, blockchainBlocks);
+        const totalEl = document.getElementById("stat-total-blocks");
+        if (totalEl) totalEl.textContent = blockchainBlocks.length || "—";
+        const statusEl = document.getElementById("stat-chain-status");
+        if (statusEl) statusEl.textContent = "ACTIVE";
     } catch (e) {
         console.error(e);
         container.innerHTML = '<div class="text-center text-danger w-100 py-5">Error loading blockchain data.</div>';

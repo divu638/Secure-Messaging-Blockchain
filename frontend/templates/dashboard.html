@@ -319,14 +319,13 @@
 
   (async () => {
     try {
-      const [msgRes, blockRes, userRes] = await Promise.all([
-        fetch('/api/messages/history'),
-        fetch('/api/blockchain/blocks'),
-        fetch('/api/users'),
-      ]);
-      if (msgRes.ok) { const d = await msgRes.json(); document.getElementById('stat-messages').textContent = d.messages.length; }
-      if (blockRes.ok) { const d = await blockRes.json(); document.getElementById('stat-blocks').textContent = d.blocks.length; }
-      if (userRes.ok) { const d = await userRes.json(); document.getElementById('stat-contacts').textContent = d.users.length; }
+      const statsRes = await fetch('/api/dashboard/stats');
+      if (statsRes.ok) {
+        const d = await statsRes.json();
+        document.getElementById('stat-messages').textContent = d.messages ?? 0;
+        document.getElementById('stat-blocks').textContent = d.blocks ?? 0;
+        document.getElementById('stat-contacts').textContent = d.contacts ?? 0;
+      }
     } catch (e) { }
 
     // Key status check

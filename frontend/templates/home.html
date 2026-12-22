@@ -12,13 +12,13 @@
   }
   .chat-preview-section { 
     background: linear-gradient(180deg, transparent, rgba(6,13,24,0.4) 15%, rgba(6,13,24,0.4) 85%, transparent) !important; 
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
   .security-section { 
     background: rgba(6, 13, 24, 0.4) !important; 
-    backdrop-filter: blur(24px); 
-    -webkit-backdrop-filter: blur(24px); 
+    backdrop-filter: blur(8px); 
+    -webkit-backdrop-filter: blur(8px); 
     border-top: 1px solid rgba(255,255,255,0.05);
   }
 
@@ -614,8 +614,8 @@
   <!-- Animated counter script -->
   <script>
     (function() {
-      fetch('/api/blockchain/blocks').then(r => r.json()).then(d => {
-        const n = d.blocks ? d.blocks.length : 0;
+      fetch('/api/blockchain/stats').then(r => r.json()).then(d => {
+        const n = typeof d.total_blocks === 'number' ? d.total_blocks : 0;
         document.getElementById('stat-enc').textContent = n;
         document.getElementById('dev-blocks').textContent = n;
         document.getElementById('hero-block-num').textContent = n;

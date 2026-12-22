@@ -231,16 +231,8 @@ async function loadIPFSStatus() {
   }
 }
 
-// Update stats after blocks load
-setTimeout(() => {
-  const blocks = document.querySelectorAll('.blockchain-block');
-  const el = document.getElementById('stat-total-blocks');
-  if (el) el.textContent = blocks.length || '—';
-  const st = document.getElementById('stat-chain-status');
-  if (st) st.textContent = 'ACTIVE';
-  loadMerkleRoot();
-  loadIPFSStatus();
-}, 2000);
+// Load Merkle root and IPFS status immediately in parallel
+Promise.all([loadMerkleRoot(), loadIPFSStatus()]);
 </script>
 {% endblock %}
 

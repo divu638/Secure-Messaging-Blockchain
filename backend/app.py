@@ -35,6 +35,7 @@ for _p in (_backend_dir, _root_dir):
 
 import hashlib
 import time
+import gzip
 import base64
 import json
 import datetime
@@ -164,9 +165,28 @@ def close_db(exception=None):
 
 @app.after_request
 def add_performance_headers(response):
-    """Speed up subsequent page loads with browser caching for static assets."""
+    """Speed up page loads with caching for static/IPFS assets and gzip compression."""
     if request.path.startswith("/static/"):
         response.headers["Cache-Control"] = "public, max-age=86400, stale-while-revalidate=3600"
+    elif request.path.startswith("/ipfs/") and response.status_code == 200:
+        response.headers["Cache-Control"] = "private, max-age=86400"
+
+    if (
+        response.status_code == 200
+        and not response.direct_passthrough
+        and "Content-Encoding" not in response.headers
+        and not request.path.startswith("/socket.io")
+        and response.mimetype in ("text/html", "application/json", "text/plain")
+        and "gzip" in request.headers.get("Accept-Encoding", "").lower()
+    ):
+        data = response.get_data()
+        if len(data) >= 512:
+            compressed = gzip.compress(data, compresslevel=5)
+            response.set_data(compressed)
+            response.headers["Content-Encoding"] = "gzip"
+            response.headers["Vary"] = "Accept-Encoding"
+            response.headers["Content-Length"] = len(compressed)
+
     return response
 
 
@@ -228,7 +248,11 @@ def last_insert_id():
         return row[0] if row else None
 
 
+_db_initialized = False
+
+
 def init_db():
+    global _db_initialized
     db = get_db()
     if USE_POSTGRES:
         cur = db.cursor()
@@ -404,6 +428,7 @@ def _migrate_db():
 
     _seed_cipherbot()
     _seed_demo_keys()
+    _db_initialized = True
 
 
 def _seed_cipherbot():
@@ -466,8 +491,6 @@ def _seed_demo_keys():
         app.logger.warning(f"Demo keys seed warning: {e}")
 
 
-_db_initialized = False
-
 @app.before_request
 def auto_init_db():
     """Ensure database schema is initialized on first incoming request."""
@@ -475,7 +498,6 @@ def auto_init_db():
     if not _db_initialized:
         try:
             init_db()
-            _db_initialized = True
         except Exception as e:
             app.logger.warning(f"Database auto-init warning: {e}")
 
@@ -1264,6 +1286,33 @@ def get_messages_history():
 def get_blockchain_blocks():
     rows = db_execute("SELECT * FROM blockchain ORDER BY id ASC", fetchall=True)
     return jsonify({"blocks": [dict(r) for r in rows]})
+
+
+@app.route("/api/blockchain/stats")
+def get_blockchain_stats():
+    row = db_execute("SELECT COUNT(*) as cnt FROM blockchain", fetchone=True)
+    return jsonify({"total_blocks": row["cnt"] if row else 0})
+
+
+@app.route("/api/dashboard/stats")
+@login_required
+def get_dashboard_stats():
+    username = session["username"]
+    user_id = session["user_id"]
+    msg_row = db_execute(
+        "SELECT COUNT(*) as cnt FROM blockchain WHERE sender = ? OR recipient = ?",
+        (username, username), fetchone=True,
+    )
+    block_row = db_execute("SELECT COUNT(*) as cnt FROM blockchain", fetchone=True)
+    user_row = db_execute(
+        "SELECT COUNT(*) as cnt FROM users WHERE id != ?",
+        (user_id,), fetchone=True,
+    )
+    return jsonify({
+        "messages": msg_row["cnt"] if msg_row else 0,
+        "blocks": block_row["cnt"] if block_row else 0,
+        "contacts": user_row["cnt"] if user_row else 0,
+    })
 
 
 @app.route("/api/blockchain/audit", methods=["POST"])

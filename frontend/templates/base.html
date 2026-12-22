@@ -15,8 +15,10 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://cdn.socket.io" crossorigin>
 
-  <!-- Inter + JetBrains Mono + Orbitron + Share Tech Mono -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@400;600;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <!-- Inter + JetBrains Mono + Orbitron + Share Tech Mono (non-blocking) -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;900&family=Share+Tech+Mono&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet"></noscript>
 
   <!-- Bootstrap Icons -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
@@ -383,64 +385,63 @@
   <div class="toast-container" id="toast-container"></div>
 
   <!-- Scripts -->
-  <!-- Socket.IO client -->
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="{{ url_for('static', filename='js/script.js') }}?v=3"></script>
+  {% if session.get('user_id') %}
+  <!-- Socket.IO client (only loaded for authenticated sessions) -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" defer></script>
+  {% endif %}
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/script.js') }}?v=4" defer></script>
 
-  <!-- Matrix Rain Script -->
+  <!-- Matrix Rain Script (throttled & pause-aware for smooth performance) -->
   <script>
   (function() {
     const canvas = document.getElementById('matrix-canvas');
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノABCDEF0123456789#@$%&<>{}[]';
+    const fontSize = 14;
+    let columns = 0;
+    let drops = [];
 
     function resize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
+      columns = Math.floor(canvas.width / fontSize);
+      drops = Array(columns).fill(0).map((_, i) => drops[i] ?? Math.random() * -100);
     }
     resize();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', resize, { passive: true });
 
-    const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノABCDEF0123456789#@$%&<>{}[]';
-    const fontSize = 14;
-    let columns = Math.floor(canvas.width / fontSize);
-    let drops = Array(columns).fill(0).map(() => Math.random() * -100);
+    let lastFrame = 0;
+    function draw(now) {
+      requestAnimationFrame(draw);
+      if (document.hidden || now - lastFrame < 55) return;
+      lastFrame = now;
 
-    function draw() {
-      // Stronger fade for a darker, deeper 3D background
-      ctx.fillStyle = 'rgba(0, 5, 10, 0.12)';
+      ctx.fillStyle = 'rgba(0, 5, 10, 0.14)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-
       ctx.font = fontSize + 'px Share Tech Mono, monospace';
 
-      drops.forEach((y, i) => {
-        const char = chars[Math.floor(Math.random() * chars.length)];
+      for (let i = 0; i < drops.length; i++) {
+        const y = drops[i];
         const x = i * fontSize;
+        const char = chars[(Math.random() * chars.length) | 0];
 
-        // 3D Glow effect for the leading drop (pops out)
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = '#00FF41';
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = '#d8ffe4';
         ctx.fillText(char, x, y * fontSize);
 
-        // Reset shadow for the trail (pushes it back in Z-space)
-        ctx.shadowBlur = 0;
-        
-        // Slightly darker trail color to add depth
         ctx.fillStyle = '#00c233';
-        ctx.fillText(chars[Math.floor(Math.random() * chars.length)], x, (y - 1) * fontSize);
+        ctx.fillText(chars[(Math.random() * chars.length) | 0], x, (y - 1) * fontSize);
 
         if (y * fontSize > canvas.height && Math.random() > 0.975) {
           drops[i] = 0;
         }
-        // Fall faster
-        drops[i] += 0.9;
-      });
+        drops[i] += 0.95;
+      }
     }
 
-    // Faster frame rate
-    setInterval(draw, 33);
+    requestAnimationFrame(draw);
   })();
   </script>
 
